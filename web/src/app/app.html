@@ -1,0 +1,188 @@
+<div class="page">
+  <header class="hero">
+    <div>
+      <p class="eyebrow">Universal RAG</p>
+      <h1>Ask your documents</h1>
+      <p class="sub">Manage projects, ingest documents, and chat with cited answers.</p>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Project</h2>
+      <button type="button" class="ghost" (click)="loadProjects()" [disabled]="loadingProjects">
+        {{ loadingProjects ? 'Loading...' : 'Refresh' }}
+      </button>
+    </div>
+
+    @if (projectNotice) {
+      <p class="notice" [class.error]="projectNotice.kind === 'error'" [class.success]="projectNotice.kind === 'success'" [class.info]="projectNotice.kind === 'info'">
+        {{ projectNotice.text }}
+      </p>
+    }
+
+    <div class="row">
+      <label class="field grow">
+        <span>Selected project</span>
+        <select [ngModel]="selectedProject" (ngModelChange)="onProjectChange($event)" [disabled]="loadingProjects || projects.length === 0">
+          @if (projects.length === 0) {
+            <option value="">No projects yet</option>
+          }
+          @for (name of projects; track name) {
+            <option [value]="name">{{ name }}</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    <div class="divider"></div>
+    <h3>Create a project</h3>
+    <div class="stack">
+      <label class="field">
+        <span>Name</span>
+        <input type="text" [(ngModel)]="newProjectName" placeholder="my-project" maxlength="60" />
+        <small>Letters, digits, <code>-</code> and <code>_</code> only.</small>
+      </label>
+      <label class="field">
+        <span>Overview</span>
+        <textarea [(ngModel)]="newProjectOverview" rows="3" placeholder="What this project is about"></textarea>
+      </label>
+      <div class="actions">
+        <button type="button" (click)="createProject()" [disabled]="creatingProject">
+          {{ creatingProject ? 'Creating...' : 'Create project' }}
+        </button>
+      </div>
+    </div>
+  </section>
+
+  @if (!selectedProject) {
+    <section class="panel empty">
+      <h2>No project selected</h2>
+      <p>Create a project above or choose an existing one to continue.</p>
+    </section>
+  } @else {
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Overview</h2>
+        <span class="muted">Project: <strong>{{ selectedProject }}</strong></span>
+      </div>
+
+      @if (loadingProject) {
+        <p class="muted">Loading project...</p>
+      }
+      @if (overviewNotice) {
+        <p class="notice" [class.error]="overviewNotice.kind === 'error'" [class.success]="overviewNotice.kind === 'success'" [class.info]="overviewNotice.kind === 'info'">
+          {{ overviewNotice.text }}
+        </p>
+      }
+
+      <label class="field">
+        <span>Project overview</span>
+        <textarea [(ngModel)]="overviewDraft" rows="5" placeholder="Describe what the assistant should know about this project"></textarea>
+      </label>
+      <div class="actions">
+        <button type="button" (click)="saveOverview()" [disabled]="savingOverview || loadingProject">
+          {{ savingOverview ? 'Saving...' : 'Save overview' }}
+        </button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Documents</h2>
+        <button type="button" class="ghost" (click)="loadDocuments()" [disabled]="loadingDocs">
+          {{ loadingDocs ? 'Loading...' : 'Refresh' }}
+        </button>
+      </div>
+
+      @if (docsNotice) {
+        <p class="notice" [class.error]="docsNotice.kind === 'error'" [class.success]="docsNotice.kind === 'success'" [class.info]="docsNotice.kind === 'info'">
+          {{ docsNotice.text }}
+        </p>
+      }
+
+      <label class="upload">
+        <span class="upload-label">{{ uploading ? 'Uploading & ingesting...' : 'Upload a document' }}</span>
+        <input type="file" (change)="onFileSelected($event)" [disabled]="uploading" accept=".pdf,.docx,.txt,.md,.html" />
+        <small>Supported: PDF, DOCX, TXT, MD, HTML. Max 20 MB.</small>
+      </label>
+
+      @if (loadingDocs) {
+        <p class="muted">Loading documents...</p>
+      } @else if (documents.length === 0) {
+        <p class="empty-state">No documents yet. Upload a file to start asking questions.</p>
+      } @else {
+        <ul class="doc-list">
+          @for (doc of documents; track doc.name) {
+            <li class="doc-item">
+              <div class="doc-meta">
+                <span class="doc-name">{{ doc.name }}</span>
+                <span class="muted">{{ formatSize(doc.size) }}</span>
+                @if (!doc.supported) {
+                  <span class="badge warn">unsupported</span>
+                }
+              </div>
+              <button type="button" class="danger" (click)="deleteDocument(doc)" [disabled]="deletingDoc === doc.name || uploading">
+                {{ deletingDoc === doc.name ? 'Deleting...' : 'Delete' }}
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Chat</h2>
+        <button type="button" class="ghost" (click)="clearChat()" [disabled]="chat.length === 0 && history.length === 0">Clear chat</button>
+      </div>
+      <p class="muted">Ask questions about this project's documents. Follow-up questions use recent chat history.</p>
+
+      @if (chatNotice) {
+        <p class="notice" [class.error]="chatNotice.kind === 'error'" [class.success]="chatNotice.kind === 'success'" [class.info]="chatNotice.kind === 'info'">
+          {{ chatNotice.text }}
+        </p>
+      }
+
+      <form class="chat-form" (ngSubmit)="ask()">
+        <label class="field grow">
+          <span>Your question</span>
+          <input type="text" [(ngModel)]="question" name="question" placeholder="Ask a question..." minlength="2" maxlength="1000" [disabled]="asking" />
+        </label>
+        <button type="submit" [disabled]="asking || !question.trim()">
+          {{ asking ? 'Searching...' : 'Ask' }}
+        </button>
+      </form>
+
+      @if (asking) {
+        <p class="muted">Searching documents and generating an answer...</p>
+      }
+
+      @if (chat.length === 0 && !asking) {
+        <p class="empty-state">No messages yet. Ask a question to get an answer with sources.</p>
+      }
+
+      <div class="chat-log">
+        @for (entry of chat; track $index) {
+          <article class="message">
+            <p class="question"><strong>Q:</strong> {{ entry.question }}</p>
+            <p class="answer">{{ entry.answer }}</p>
+            @if (entry.sources.length > 0) {
+              <div class="sources">
+                <p class="sources-title">Sources</p>
+                @for (source of entry.sources; track source.n) {
+                  <details class="source">
+                    <summary>[{{ source.n }}] {{ source.source }}@if (source.page) {, page {{ source.page }}} <span class="muted">(score {{ source.score }})</span></summary>
+                    <p class="source-content">{{ source.content }}</p>
+                  </details>
+                }
+              </div>
+            } @else {
+              <p class="muted small">No supporting sources returned.</p>
+            }
+          </article>
+        }
+      </div>
+    </section>
+  }
+</div>
