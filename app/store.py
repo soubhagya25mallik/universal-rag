@@ -104,3 +104,28 @@ def search(cfg: dict, question: str) -> list[dict]:
     ranked = sorted(zip(scores, rows), key=lambda x: -x[0])[:cfg["top_k"]]
     return [{"source": s, "page": p, "content": c, "score": round(float(x), 3)}
             for x, (s, p, c) in ranked if x >= cfg["min_score"]]
+
+
+def list_documents(cfg: dict) -> list[dict]:
+    docs = cfg["docs"]
+    if not docs.is_dir():
+        return []
+    items = []
+    for p in sorted(docs.iterdir()):
+        if not p.is_file() or p.name == ".gitkeep":
+            continue
+        items.append({"name": p.name, "size": p.stat().st_size, "supported": p.suffix.lower() in LOADERS})
+    return items
+
+
+def delete_document(cfg: dict, source: str) -> dict:
+    path = cfg["docs"] / source
+    removed_file = False
+    if path.is_file():
+        path.unlink()
+        removed_file = True
+    with connect() as con:
+        cur = con.execute("DELETE FROM chunks WHERE project=%s AND source=%s",
+                          (cfg["name"], source))
+        removed_chunks = cur.rowcount
+    return {"source": source, "removed_file": removed_file, "removed_chunks": removed_chunks}

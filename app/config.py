@@ -12,10 +12,48 @@ RERANK_MODEL = os.getenv("RERANK_MODEL", "cross-encoder/mmarco-mMiniLMv2-L12-H38
 
 DEFAULTS = {"overview": "A general document assistant.", "chunk_size": 900,
             "chunk_overlap": 150, "candidates": 20, "top_k": 4, "min_score": 0.2}
+NAME_RE = re.compile(r"[A-Za-z0-9_-]+")
+
+def valid_name(name: str) -> str:
+    if not isinstance(name, str) or not NAME_RE.fullmatch(name):
+        raise ValueError("Project name may contain only letters, digits, '-' and '_'.")
+    return name
+
+def valid_filename(name: str) -> str:
+    safe = Path(name or "").name
+    if not name or name != safe or safe in {".", ".."}:
+        raise ValueError("Invalid file name.")
+    return safe
+
+def project_dir(name: str) -> Path:
+    valid_name(name)
+    return PROJECTS / name
 
 def load_project(name: str) -> dict:
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or not (PROJECTS / name).is_dir():
+    path = project_dir(name)
+    if not path.is_dir():
         raise ValueError(f"Unknown project: {name}")
-    file = PROJECTS / name / "project.yaml"
+    file = path / "project.yaml"
     data = yaml.safe_load(file.read_text(encoding="utf-8")) if file.exists() else {}
-    return {**DEFAULTS, **(data or {}), "name": name, "docs": PROJECTS / name / "docs"}
+    return {**DEFAULTS, **(data or {}), "name": name, "docs": path / "docs"}
+
+def save_project(name: str, overview: str) -> dict:
+    path = project_dir(name)
+    if not path.is_dir():
+        raise ValueError(f"Unknown project: {name}")
+    file = path / "project.yaml"
+    data = yaml.safe_load(file.read_text(encoding="utf-8")) if file.exists() else {}
+    data = {**(data or {}), "overview": overview}
+    file.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    return load_project(name)
+
+def create_project(name: str, overview: str) -> dict:
+    path = project_dir(name)
+    if path.exists():
+        raise FileExistsError(f"Project already exists: {name}")
+    (path / "docs").mkdir(parents=True, exist_ok=False)
+    (path / "docs" / ".gitkeep").write_text("", encoding="utf-8")
+    (path / "project.yaml").write_text(
+        yaml.safe_dump({"overview": overview}, sort_keys=False, allow_unicode=True),
+        encoding="utf-8")
+    return load_project(name)
