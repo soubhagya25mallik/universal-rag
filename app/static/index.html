@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Ask your documents</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f6f6;--card:#fff;--ink:#17282b;--accent:#0b6e75;--line:#c5d3d4}
+@media(prefers-color-scheme:dark){:root{--bg:#10191b;--card:#182427;--ink:#e3eeee;--accent:#6fd0d6;--line:#34474b}}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",system-ui,sans-serif;max-width:46rem;margin:auto;padding:1rem}
+header,form{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}h1{font-size:1.3rem;margin-right:auto}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:.5rem}
+#q{flex:1}button{border-color:var(--accent);cursor:pointer}
+article{background:var(--card);border-left:4px solid var(--accent);padding:.5rem 1rem;margin:1rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
+</style></head><body>
+<header><h1>Ask your documents</h1><label>Project <select id="p"></select></label>
+<label>Add a file <input id="f" type="file"></label></header>
+<p id="status" role="status"></p><main id="log"></main>
+<form id="form"><input id="q" aria-label="Question" placeholder="Ask a question" required minlength="2"><button>Ask</button></form>
+<script>
+const $=id=>document.getElementById(id);let history=[];
+const el=(tag,text,parent)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e};
+async function call(url,opts){const r=await fetch(url,opts);if(!r.ok)throw Error((await r.text())||r.status);return r.json()}
+call('/projects').then(l=>l.forEach(n=>el('option',n,$('p'))));
+$('p').onchange=()=>{history=[];$('log').replaceChildren()};
+$('f').onchange=async()=>{const d=new FormData();d.append('file',$('f').files[0]);$('status').textContent='Reading file…';
+try{const r=await call(`/projects/${$('p').value}/documents`,{method:'POST',body:d});
+$('status').textContent=r.failed.length?r.failed.join('; '):'File added.'}catch(e){$('status').textContent=e.message}$('f').value=''};
+$('form').onsubmit=async e=>{e.preventDefault();const q=$('q').value;$('status').textContent='Searching…';
+try{const r=await call(`/projects/${$('p').value}/ask`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,history})});
+const a=el('article','',$('log'));el('strong',q,a);el('p',r.answer,a);
+r.sources.forEach(s=>{const d=el('details','',a);el('summary',`[${s.n}] ${s.source}, page ${s.page}`,d);el('p',s.content,d)});
+history.push(q);$('q').value='';$('status').textContent=''}catch(x){$('status').textContent=x.message}};
+</script></body></html>

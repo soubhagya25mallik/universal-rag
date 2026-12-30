@@ -1,0 +1,3 @@
+# Describe the project here. This text guides the assistant.
+overview: A helpful assistant that answers questions about the uploaded documents.
+# Optional: chunk_size, chunk_overlap, candidates, top_k, min_score
