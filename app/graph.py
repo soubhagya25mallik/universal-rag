@@ -81,28 +81,20 @@ def _sse(event: dict) -> str:
 
 
 def stream_rag(cfg: dict, question: str, history: list[str]):
-    """Stream only the final answer. Prep/rewrite/retrieval stay non-streaming."""
+    """Run the graph and stream tokens from the answer node only."""
     try:
-        state: State = {"cfg": cfg, "question": question, "history": history}
-        state.update(prepare(state))
-        state.update(retrieve(state))
-        if not state["chunks"]:
-            if not state.get("retried"):
-                state.update(rewrite(state))
-                state.update(retrieve(state))
-        if not state["chunks"]:
-            yield _sse({"type": "token", "text": NOT_FOUND})
-            yield _sse({"type": "done", "sources": []})
-            return
-
-        parts: list[str] = []
-        for chunk in llm.stream(answer_prompt(state)):
-            text = getattr(chunk, "content", "")
-            if not text:
+        state, streamed = {}, False
+        inputs = {"cfg": cfg, "question": question, "history": history}
+        for mode, data in rag.stream(inputs, stream_mode=["messages", "values"]):
+            if mode == "values":
+                state = data
                 continue
-            parts.append(text)
-            yield _sse({"type": "token", "text": text})
-        reply = "".join(parts).strip()
-        yield _sse({"type": "done", "sources": cited_sources(reply, state["chunks"])})
+            chunk, meta = data
+            if meta.get("langgraph_node") == "answer" and chunk.content:
+                streamed = True
+                yield _sse({"type": "token", "text": chunk.content})
+        if not streamed:  # refusal: no model call in that node
+            yield _sse({"type": "token", "text": state["answer"]})
+        yield _sse({"type": "done", "sources": state["sources"]})
     except Exception as e:
         yield _sse({"type": "error", "message": str(e)})

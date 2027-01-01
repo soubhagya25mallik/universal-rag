@@ -5,7 +5,7 @@ Local, project-independent question answering with cited sources.
 **Stack:** LangGraph, LangChain, Hugging Face (embeddings and reranker, CPU), Ollama, PostgreSQL + pgvector, FastAPI.
 
 **Features:** hybrid vector + keyword search, reranking, one automatic query retry, refusal when
-unsupported, follow-up questions, incremental ingestion, multiple isolated projects, evals.
+unsupported, follow-up questions, streamed answers, incremental ingestion, multiple isolated projects, evals.
 
 ## Run (Windows PowerShell; needs Docker, Ollama, Python 3.11+, Node 20+)
 
@@ -43,4 +43,4 @@ You can also create projects, edit overviews, upload/delete documents, and chat 
 
 ## Limits
 
-No login (keep it on localhost), no OCR for scanned files, no response streaming.
+No login (keep it on localhost), no OCR for scanned files.

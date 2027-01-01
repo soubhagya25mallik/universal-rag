@@ -10,7 +10,7 @@
   <section class="panel">
     <div class="panel-head">
       <h2>Project</h2>
-      <button type="button" class="ghost" (click)="loadProjects()" [disabled]="loadingProjects">
+      <button type="button" class="ghost" (click)="loadProjects()" [disabled]="loadingProjects || asking">
         {{ loadingProjects ? 'Loading...' : 'Refresh' }}
       </button>
     </div>
@@ -24,7 +24,7 @@
     <div class="row">
       <label class="field grow">
         <span>Selected project</span>
-        <select [ngModel]="selectedProject" (ngModelChange)="onProjectChange($event)" [disabled]="loadingProjects || projects.length === 0">
+        <select [ngModel]="selectedProject" (ngModelChange)="onProjectChange($event)" [disabled]="asking || loadingProjects || projects.length === 0">
           @if (projects.length === 0) {
             <option value="">No projects yet</option>
           }
@@ -48,7 +48,7 @@
         <textarea [(ngModel)]="newProjectOverview" rows="3" placeholder="What this project is about"></textarea>
       </label>
       <div class="actions">
-        <button type="button" (click)="createProject()" [disabled]="creatingProject">
+        <button type="button" (click)="createProject()" [disabled]="creatingProject || asking">
           {{ creatingProject ? 'Creating...' : 'Create project' }}
         </button>
       </div>
@@ -134,7 +134,7 @@
     <section class="panel">
       <div class="panel-head">
         <h2>Chat</h2>
-        <button type="button" class="ghost" (click)="clearChat()" [disabled]="chat.length === 0 && history.length === 0">Clear chat</button>
+        <button type="button" class="ghost" (click)="clearChat()" [disabled]="asking || (chat.length === 0 && history.length === 0)">Clear chat</button>
       </div>
       <p class="muted">Ask questions about this project's documents. Follow-up questions use recent chat history.</p>
 

@@ -61,6 +61,7 @@ export class App {
     this.projectNotice = null;
     this.api.listProjects().subscribe({
       next: (projects) => {
+        this.cdr.markForCheck();
         this.projects = projects;
         this.loadingProjects = false;
         const target = select ?? this.selectedProject;
@@ -81,6 +82,7 @@ export class App {
         }
       },
       error: (error: unknown) => {
+        this.cdr.markForCheck();
         this.loadingProjects = false;
         this.projectNotice = { kind: 'error', text: this.err(error, 'Could not load projects.') };
       },
@@ -107,10 +109,12 @@ export class App {
     this.overviewNotice = null;
     this.api.getProject(this.selectedProject).subscribe({
       next: (project) => {
+        this.cdr.markForCheck();
         this.overviewDraft = project.overview;
         this.loadingProject = false;
       },
       error: (error: unknown) => {
+        this.cdr.markForCheck();
         this.loadingProject = false;
         this.overviewNotice = { kind: 'error', text: this.err(error, 'Could not load project.') };
       },
@@ -137,6 +141,7 @@ export class App {
     this.projectNotice = null;
     this.api.createProject(name, overview).subscribe({
       next: (project) => {
+        this.cdr.markForCheck();
         this.creatingProject = false;
         this.newProjectName = '';
         this.newProjectOverview = 'A helpful assistant that answers questions about the uploaded documents.';
@@ -144,6 +149,7 @@ export class App {
         this.loadProjects(project.name);
       },
       error: (error: unknown) => {
+        this.cdr.markForCheck();
         this.creatingProject = false;
         this.projectNotice = { kind: 'error', text: this.err(error, 'Could not create project.') };
       },
@@ -161,11 +167,13 @@ export class App {
     this.overviewNotice = null;
     this.api.updateProject(this.selectedProject, overview).subscribe({
       next: (project) => {
+        this.cdr.markForCheck();
         this.savingOverview = false;
         this.overviewDraft = project.overview;
         this.overviewNotice = { kind: 'success', text: 'Overview saved.' };
       },
       error: (error: unknown) => {
+        this.cdr.markForCheck();
         this.savingOverview = false;
         this.overviewNotice = { kind: 'error', text: this.err(error, 'Could not save overview.') };
       },
@@ -181,10 +189,12 @@ export class App {
     this.docsNotice = null;
     this.api.listDocuments(this.selectedProject).subscribe({
       next: (docs) => {
+        this.cdr.markForCheck();
         this.documents = docs;
         this.loadingDocs = false;
       },
       error: (error: unknown) => {
+        this.cdr.markForCheck();
         this.loadingDocs = false;
         this.docsNotice = { kind: 'error', text: this.err(error, 'Could not load documents.') };
       },
@@ -199,6 +209,7 @@ export class App {
     this.docsNotice = { kind: 'info', text: `Uploading ${file.name}...` };
     this.api.uploadDocument(this.selectedProject, file).subscribe({
       next: (report) => {
+        this.cdr.markForCheck();
         this.uploading = false;
         input.value = '';
         if (report.failed.length > 0) {
@@ -213,6 +224,7 @@ export class App {
         this.loadDocuments();
       },
       error: (error: unknown) => {
+        this.cdr.markForCheck();
         this.uploading = false;
         input.value = '';
         this.docsNotice = { kind: 'error', text: this.err(error, 'Upload failed.') };
@@ -227,6 +239,7 @@ export class App {
     this.docsNotice = null;
     this.api.deleteDocument(this.selectedProject, doc.name).subscribe({
       next: (result) => {
+        this.cdr.markForCheck();
         this.deletingDoc = '';
         this.docsNotice = {
           kind: 'success',
@@ -235,6 +248,7 @@ export class App {
         this.loadDocuments();
       },
       error: (error: unknown) => {
+        this.cdr.markForCheck();
         this.deletingDoc = '';
         this.docsNotice = { kind: 'error', text: this.err(error, 'Could not delete document.') };
       },
