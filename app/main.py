@@ -1,9 +1,9 @@
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from .config import PROJECTS, create_project, load_project, save_project, valid_filename, valid_name
-from .graph import rag
+from .graph import rag, stream_rag
 from .loaders import LOADERS
 from .store import delete_document, ingest, init, list_documents
 
@@ -29,6 +29,11 @@ def project(name: str):
 @app.get("/")
 def home():
     return FileResponse(Path(__file__).parent / "static" / "index.html")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
 
 @app.get("/projects")
 def projects():
@@ -89,6 +94,14 @@ def ask(name: str, body: Ask):
     out = rag.invoke({"cfg": project(name), "question": body.question,
                       "history": body.history})
     return {"answer": out["answer"], "sources": out["sources"]}
+
+
+@app.post("/projects/{name}/ask/stream")
+def ask_stream(name: str, body: Ask):
+    return StreamingResponse(
+        stream_rag(project(name), body.question, body.history),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 @app.post("/projects/{name}/documents")
 def upload(name: str, file: UploadFile):

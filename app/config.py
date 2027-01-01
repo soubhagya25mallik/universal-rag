@@ -11,7 +11,7 @@ EMBED_MODEL = os.getenv("EMBED_MODEL", "intfloat/multilingual-e5-small")
 RERANK_MODEL = os.getenv("RERANK_MODEL", "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1")
 
 DEFAULTS = {"overview": "A general document assistant.", "chunk_size": 900,
-            "chunk_overlap": 150, "candidates": 20, "top_k": 4, "min_score": 0.2}
+            "chunk_overlap": 150, "candidates": 20, "top_k": 4, "min_score": 0.05}
 NAME_RE = re.compile(r"[A-Za-z0-9_-]+")
 
 def valid_name(name: str) -> str:

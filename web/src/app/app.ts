@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from './api.service';
 import { AskResponse, DocumentItem } from './api.types';
@@ -14,6 +14,7 @@ type ChatEntry = { question: string; answer: string; sources: AskResponse['sourc
 })
 export class App {
   private readonly api = inject(ApiService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   projects: string[] = [];
   selectedProject = '';
@@ -33,6 +34,7 @@ export class App {
   uploading = false;
   deletingDoc = '';
   asking = false;
+  waitingFirstToken = false;
 
   notice: Notice = null;
   projectNotice: Notice = null;
@@ -239,7 +241,7 @@ export class App {
     });
   }
 
-  ask(): void {
+  async ask(): Promise<void> {
     if (!this.selectedProject) return;
     const question = this.question.trim();
     if (question.length < 2) {
@@ -247,19 +249,88 @@ export class App {
       return;
     }
     this.asking = true;
+    this.waitingFirstToken = true;
     this.chatNotice = null;
-    this.api.ask(this.selectedProject, question, this.history).subscribe({
-      next: (response) => {
-        this.asking = false;
-        this.chat.unshift({ question, answer: response.answer, sources: response.sources });
+
+    const entry: ChatEntry = { question, answer: '', sources: [] };
+    this.chat.unshift(entry);
+    this.question = '';
+    this.cdr.detectChanges();
+
+    const history = [...this.history];
+    try {
+      const res = await fetch(`/projects/${encodeURIComponent(this.selectedProject)}/ask/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, history }),
+      });
+      if (!res.ok || !res.body) {
+        let detail = `Request failed (${res.status})`;
+        try {
+          const data = await res.json();
+          detail = (data && (data.detail || data.message)) || detail;
+        } catch { /* ignore */ }
+        throw new Error(detail);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let gotDone = false;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split('\n\n');
+        buffer = frames.pop() ?? '';
+        for (const frame of frames) {
+          const lines = frame.split('\n').filter((l) => l.startsWith('data:'));
+          if (lines.length === 0) continue;
+          const data = lines.map((l) => l.slice(5).trimStart()).join('\n');
+          if (!data) continue;
+          let evt: any;
+          try {
+            evt = JSON.parse(data);
+          } catch {
+            continue;
+          }
+          if (evt.type === 'token') {
+            if (this.waitingFirstToken) this.waitingFirstToken = false;
+            entry.answer += evt.text ?? '';
+            this.cdr.detectChanges();
+          } else if (evt.type === 'done') {
+            entry.sources = evt.sources ?? [];
+            this.history.push(question);
+            gotDone = true;
+            this.cdr.detectChanges();
+          } else if (evt.type === 'error') {
+            throw new Error(evt.message || 'Streaming error.');
+          }
+        }
+      }
+
+      if (!gotDone && !entry.answer) {
+        throw new Error('No answer received.');
+      }
+      if (!gotDone) {
+        // stream ended without explicit done event
         this.history.push(question);
-        this.question = '';
-      },
-      error: (error: unknown) => {
-        this.asking = false;
-        this.chatNotice = { kind: 'error', text: this.err(error, 'Could not get an answer.') };
-      },
-    });
+      }
+    } catch (error: unknown) {
+      const message = this.err(error, 'Could not get an answer.');
+      if (!entry.answer) {
+        entry.answer = `Error: ${message}`;
+      } else {
+        entry.answer += `\n\n[Error: ${message}]`;
+      }
+      this.chatNotice = { kind: 'error', text: message };
+      this.cdr.detectChanges();
+    } finally {
+      this.asking = false;
+      this.waitingFirstToken = false;
+      this.cdr.detectChanges();
+    }
   }
 
   clearChat(): void {

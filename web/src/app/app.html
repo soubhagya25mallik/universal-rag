@@ -150,11 +150,11 @@
           <input type="text" [(ngModel)]="question" name="question" placeholder="Ask a question..." minlength="2" maxlength="1000" [disabled]="asking" />
         </label>
         <button type="submit" [disabled]="asking || !question.trim()">
-          {{ asking ? 'Searching...' : 'Ask' }}
+          {{ asking ? (waitingFirstToken ? 'Searching...' : 'Generating...') : 'Ask' }}
         </button>
       </form>
 
-      @if (asking) {
+      @if (asking && waitingFirstToken) {
         <p class="muted">Searching documents and generating an answer...</p>
       }
 
@@ -177,7 +177,7 @@
                   </details>
                 }
               </div>
-            } @else {
+            } @else if (!asking) {
               <p class="muted small">No supporting sources returned.</p>
             }
           </article>
